@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>주식·코인 물타기 계산기</title>
+<script src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.prod.js"></script>
+<!-- Tailwind CSS CDN -->
+<link href="https://cdn.jsdelivr.net/npm/tailwindcss@3.3.2/dist/tailwind.min.css" rel="stylesheet">
+<!-- Google Inter Font -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* Inter 폰트를 기본 폰트로 적용 */
+  body {
+    font-family: 'Inter', sans-serif;
+  }
+</style>
+</head>
+<body class="bg-slate-900 text-slate-200 p-4 antialiased">
+
+<div id="app" class="flex items-center justify-center min-h-screen">
+  <!-- 메인 카드: 배경색, 블러 효과, 패딩, 테두리 수정 -->
+  <div class="w-full max-w-xl bg-slate-800/70 backdrop-blur-lg rounded-2xl shadow-2xl p-8 border border-slate-700">
+    <!-- 타이틀: 폰트 굵기, 여백, 색상 수정 -->
+    <h1 class="text-3xl font-bold text-center mb-8 text-teal-300">📈 주식·코인 물타기 계산기</h1>
+
+    <!-- 현재 보유 현황 섹션: 폼 간격(gap) 수정 -->
+    <div class="grid grid-cols-2 gap-5 mb-4">
+      <div>
+        <!-- 라벨: 폰트 굵기, 색상 수정 -->
+        <label class="text-sm font-medium text-slate-300">현재 보유 수량</label>
+        <!-- 입력창: 배경색, 패딩, 테두리, 포커스 색상, 폰트 크기 수정 -->
+        <input type="text" v-model="currentQty" @input="formatNumber('currentQty')" placeholder="예: 10"
+               class="mt-1 w-full bg-slate-700 p-3 rounded-md text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500 border border-slate-600 text-base">
+      </div>
+      <div>
+        <label class="text-sm font-medium text-slate-300">현재 평균 단가</label>
+        <input type="text" v-model="currentAvg" @input="formatNumber('currentAvg')" placeholder="예: 50,000"
+               class="mt-1 w-full bg-slate-700 p-3 rounded-md text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500 border border-slate-600 text-base">
+      </div>
+    </div>
+
+    <!-- 현재 총 투자금: 정렬, 여백, 색상 수정 -->
+    <div class="text-sm text-slate-400 mb-6 text-right pr-1">
+      현재 총 투자금(자동): <span class="font-medium text-slate-100">{{ totalCurrentCost.toLocaleString() }} 원</span>
+    </div>
+
+    <!-- 추가 매수 섹션: 타이틀 폰트 크기, 색상, 여백 수정 -->
+    <h2 class="text-xl font-semibold text-teal-400 mt-6 mb-3">💰 추가 매수 계획</h2>
+    <!-- 항목 간 간격(space-y) 수정 -->
+    <div class="space-y-3">
+      <!-- 항목 그리드: 컬럼 정의를 더 명확하게 변경, 간격 수정 -->
+      <div v-for="(entry, index) in entries" :key="index" class="grid grid-cols-[1fr_1fr_auto] gap-3 items-center">
+        <!-- 입력창: 위와 동일하게 스타일 수정 -->
+        <input type="text" v-model="entry.price" @input="formatEntry(index, 'price')" placeholder="매수 단가"
+               class="bg-slate-700 p-3 rounded-md text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500 border border-slate-600 text-base">
+        <input type="text" v-model="entry.qty" @input="formatEntry(index, 'qty')" placeholder="수량"
+               class="bg-slate-700 p-3 rounded-md text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500 border border-slate-600 text-base">
+        <!-- 삭제 버튼: 더 명확한 버튼 형태로 수정, 패딩, 폰트 수정 -->
+        <button @click="removeEntry(index)"
+                class="bg-slate-600 hover:bg-slate-700 text-slate-300 px-3 py-3 rounded-md text-sm font-medium transition-colors">삭제</button>
+      </div>
+      <!-- 항목 추가 버튼: 색상, 패딩, 폰트 굵기 수정 -->
+      <button @click="addEntry"
+              class="w-full mt-3 bg-teal-600 hover:bg-teal-700 text-white py-3 rounded-md text-sm font-semibold transition-colors">＋ 항목 추가</button>
+    </div>
+
+    <!-- 결과 섹션: 타이틀 폰트 크기, 색상, 여백 수정 -->
+    <h2 class="text-xl font-semibold text-teal-300 mt-8 mb-4">🏆 계산 결과</h2>
+    <!-- 결과 박스: 배경색(더 어둡게), 패딩, 테두리, 항목 간 간격 수정 -->
+    <div class="bg-black/20 p-6 rounded-lg border border-slate-700 text-center space-y-3">
+      <div class="text-sm text-slate-300">총 보유 수량</div>
+      <div class="text-xl sm:text-2xl font-bold text-white">{{ totalQty.toLocaleString() }} 개</div>
+
+      <div class="text-sm text-slate-300 mt-3">총 투자금</div>
+      <div class="text-xl sm:text-2xl font-bold text-white">{{ totalCost.toLocaleString() }} 원</div>
+
+      <!-- 최종 평단가: 여백, 색상 수정 -->
+      <div class="text-sm text-slate-300 mt-3">새로운 평균 단가</div>
+      <div class="text-3xl sm:text-4xl font-extrabold text-teal-300">{{ newAvg.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }} 원</div>
+    </div>
+
+    <!-- 안내 문구: 여백, 색상, 정렬 수정 -->
+    <div class="mt-6 text-xs text-slate-500 text-center">참고: 모든 숫자는 자동으로 콤마가 반영됩니다. 추가 매수 항목을 여러 개 입력하면 합산되어 새 평균 단가를 보여줍니다.</div>
+  </div>
+</div>
+
+<script>
+// Vue.js 스크립트는 원본과 동일합니다.
+const { createApp, reactive, computed } = Vue;
+
+createApp({
+  setup() {
+    const state = reactive({
+      currentQty: '',
+      currentAvg: '',
+      entries: [{ price: '', qty: '' }],
+    });
+
+    const parseNumber = (v) => parseFloat(String(v).replace(/,/g, '')) || 0;
+
+    const formatNumber = (field) => {
+      const n = parseNumber(state[field]);
+      state[field] = n ? n.toLocaleString() : '';
+    };
+
+    const formatEntry = (index, field) => {
+      const n = parseNumber(state.entries[index][field]);
+      state.entries[index][field] = n ? n.toLocaleString() : '';
+    };
+
+    const addEntry = () => state.entries.push({ price: '', qty: '' });
+    const removeEntry = (index) => state.entries.splice(index, 1);
+
+    const totalCurrentCost = computed(() => parseNumber(state.currentQty) * parseNumber(state.currentAvg));
+    const totalQty = computed(() => parseNumber(state.currentQty) + state.entries.reduce((s, e) => s + parseNumber(e.qty), 0));
+    const totalCost = computed(() => totalCurrentCost.value + state.entries.reduce((s, e) => s + parseNumber(e.price) * parseNumber(e.qty), 0));
+    // toFixed(2)가 문자열을 반환할 수 있으므로 + 연산자로 숫자로 다시 변환합니다.
+    const newAvg = computed(() => totalQty.value > 0 ? +(totalCost.value / totalQty.value).toFixed(2) : 0);
+
+    // ...state 대신 개별적으로 반환
+    return { 
+      currentQty: computed({
+        get: () => state.currentQty,
+        set: (val) => state.currentQty = val
+      }),
+      currentAvg: computed({
+        get: () => state.currentAvg,
+        set: (val) => state.currentAvg = val
+      }),
+      entries: computed(() => state.entries),
+      formatNumber, 
+      formatEntry, 
+      addEntry, 
+      removeEntry, 
+      totalCurrentCost, 
+      totalQty, 
+      totalCost, 
+      newAvg 
+    };
+  }
+}).mount('#app');
+</script>
+
+</body>
+</html>
